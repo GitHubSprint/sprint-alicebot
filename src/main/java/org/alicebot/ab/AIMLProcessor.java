@@ -1976,9 +1976,15 @@ public class AIMLProcessor {
         String value = ps.chatSession.predicates.get(parameter);
         log.info("plugin file: {} classLoad: {} method: {} parameter: {} value: {}", file, classLoad, method, parameter, value);
 
-        String path = new File(".").getCanonicalPath().replace("\\", "/");
+        String pluginTarget;
+        if (file != null && file.toLowerCase(Locale.ROOT).endsWith(".py")) {
+            pluginTarget = file;
+        } else {
+            String path = new File(".").getCanonicalPath().replace("\\", "/");
+            pluginTarget = path + "/lib/" + file;
+        }
 
-        String out = SprintUtils.callPlugin(path + "/lib/" + file, classLoad, method, value, ps.chatSession.sessionId);
+        String out = SprintUtils.callPlugin(pluginTarget, classLoad, method, value, ps.chatSession.sessionId);
            
         if((parameter !=null && out != null)) {
             if(out.startsWith(parameter))

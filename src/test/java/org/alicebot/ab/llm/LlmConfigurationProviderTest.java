@@ -8,6 +8,7 @@ import org.alicebot.ab.Category;
 import org.alicebot.ab.Chat;
 import org.alicebot.ab.exception.InternalServerException;
 import org.alicebot.ab.model.Param;
+import org.alicebot.ab.model.PythonPluginConfig;
 import org.alicebot.ab.model.Report;
 import org.alicebot.ab.model.block.AliceBotLlmModelMapper;
 import org.alicebot.ab.model.block.LlmType;
@@ -329,5 +330,6 @@ public class LlmConfigurationProviderTest {
         @Override public String updateRecordStatus(String parameter) { return null; }
         @Override public Long getRecordId(String campaignName, String phoneNum) { return null; }
         @Override public List<String> getcampaigns(String phoneNum, boolean active) { return List.of(); }
+        @Override public PythonPluginConfig getPythonPluginConfig() { return null; }
     }
 }

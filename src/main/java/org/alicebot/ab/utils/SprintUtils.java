@@ -19,6 +19,7 @@ import java.io.InputStreamReader;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.text.Normalizer;
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -196,8 +197,15 @@ public class SprintUtils {
     }
     
     /**
-     * Java jar integration method. 
-     * @param file jar file url
+     * Configures the remote Python plugin runner server URL, optional internal token, and timeout.
+     */
+    public static void configurePythonPluginServer(String baseUrl, String internalToken, Duration timeout) {
+        PythonPluginClient.configure(baseUrl, internalToken, timeout);
+    }
+
+    /**
+     * Java jar and Python plugin integration method.
+     * @param file jar file url or python plugin file name (.py)
      * @param classLoad class name
      * @param methodName method name
      * @param parameter parameter to send 
@@ -205,6 +213,10 @@ public class SprintUtils {
      * @return plugin reponse
      */
     public static String callPlugin(String file, String classLoad, String methodName, String parameter, String sessionId) {
+        if (file != null && file.toLowerCase(Locale.ROOT).endsWith(".py")) {
+            return PythonPluginClient.execute(file, classLoad, methodName, parameter, sessionId);
+        }
+
         File f = new File(file);
         String out;
 

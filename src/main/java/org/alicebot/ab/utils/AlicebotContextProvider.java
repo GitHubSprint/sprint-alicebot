@@ -1,8 +1,9 @@
 package org.alicebot.ab.utils;
 
 import org.alicebot.ab.llm.LlmProviderConfig;
-import org.alicebot.ab.model.Report;
 import org.alicebot.ab.model.Param;
+import org.alicebot.ab.model.PythonPluginConfig;
+import org.alicebot.ab.model.Report;
 import org.alicebot.ab.model.block.AliceBotLlmModelMapper;
 import org.alicebot.ab.model.block.LlmType;
 
@@ -24,4 +25,5 @@ public interface AlicebotContextProvider {
 
     LlmProviderConfig getLlmProviderConfig(LlmType llmType, String botName, String symbol);
     AliceBotLlmModelMapper getLlmModelMapper(String modelLabel, String symbol);
+    PythonPluginConfig getPythonPluginConfig();
 }
