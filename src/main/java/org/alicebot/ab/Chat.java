@@ -3,6 +3,7 @@ import java.io.BufferedWriter;
 import java.io.FileWriter;
 import java.util.*;
 
+import org.alicebot.ab.llm.ChatAttachment;
 import org.alicebot.ab.llm.ChatContext;
 import org.alicebot.ab.llm.LlmProviderConfig;
 import org.alicebot.ab.model.block.AliceBotLlmModelMapper;
@@ -58,7 +59,19 @@ public class Chat {
     public int maxHistory = 0;
     public String channel;
     public Map<String, ChatContext> llmContext = new HashMap<>();
+    public final List<ChatAttachment> pendingAttachments = new ArrayList<>();
     public String symbol;
+
+    public void setPendingAttachments(List<ChatAttachment> attachments) {
+        pendingAttachments.clear();
+        if (attachments != null && !attachments.isEmpty()) {
+            pendingAttachments.addAll(attachments);
+        }
+    }
+
+    public void clearPendingAttachments() {
+        pendingAttachments.clear();
+    }
 
     /**
      * Constructor  (defualt customer ID)

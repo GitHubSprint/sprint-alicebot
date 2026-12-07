@@ -3,6 +3,7 @@ package org.alicebot.ab.llm;
 import org.alicebot.ab.utils.SprintUtils;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -59,11 +60,34 @@ public class ChatContext {
     }
 
     public void addUserMessage(String content) {
-        addMessage(new ChatMessage(Role.USER, content));
+        addMessage(new ChatMessage(Role.USER, content, List.of()));
+    }
+
+    public void addUserMessage(String content, List<ChatAttachment> attachments) {
+        addMessage(new ChatMessage(Role.USER, content, attachments));
     }
 
     public void addAssistantMessage(String content) {
-        addMessage(new ChatMessage(Role.ASSISTANT, content));
+        addMessage(new ChatMessage(Role.ASSISTANT, content, List.of()));
+    }
+
+    /**
+     * Drops raw binary payloads from stored messages after the current LLM turn
+     * so base64 bytes do not accumulate in session memory or get re-sent.
+     */
+    public void stripBinaryAttachments() {
+        for (int i = 0; i < messages.size(); i++) {
+            ChatMessage msg = messages.get(i);
+            if (msg.attachments() != null && !msg.attachments().isEmpty()) {
+                boolean hasBinary = msg.attachments().stream().anyMatch(ChatAttachment::hasBinaryData);
+                if (hasBinary) {
+                    List<ChatAttachment> stripped = msg.attachments().stream()
+                            .map(ChatAttachment::withoutBinaryData)
+                            .toList();
+                    messages.set(i, new ChatMessage(msg.role(), msg.content(), stripped));
+                }
+            }
+        }
     }
 
     private void addMessage(ChatMessage message) {
@@ -81,10 +105,15 @@ public class ChatContext {
         USER, ASSISTANT
     }
 
-    public record ChatMessage(Role role, String content) {
+    public record ChatMessage(Role role, String content, List<ChatAttachment> attachments) {
         public ChatMessage(Role role, String content) {
+            this(role, content, List.of());
+        }
+
+        public ChatMessage(Role role, String content, List<ChatAttachment> attachments) {
             this.role = role;
             this.content = content != null ? content.replaceAll("\\<.*?\\>", "") : "";
+            this.attachments = attachments != null ? List.copyOf(attachments) : Collections.emptyList();
         }
 
         @NotNull
@@ -93,6 +122,7 @@ public class ChatContext {
             return "ChatMessage{" +
                     "role=" + role +
                     ", content='" + SprintUtils.shorten(content) + '\'' +
+                    ", attachments=" + attachments.size() +
                     '}';
         }
     }

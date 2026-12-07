@@ -26,4 +26,8 @@ public interface AlicebotContextProvider {
     LlmProviderConfig getLlmProviderConfig(LlmType llmType, String botName, String symbol);
     AliceBotLlmModelMapper getLlmModelMapper(String modelLabel, String symbol);
     PythonPluginConfig getPythonPluginConfig();
+
+    default String extractDocumentText(byte[] data, String fileName, String mimeType) {
+        return null;
+    }
 }

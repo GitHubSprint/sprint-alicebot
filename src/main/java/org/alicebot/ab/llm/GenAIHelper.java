@@ -32,7 +32,7 @@ public class GenAIHelper {
         // Dodaj historię i bieżące wiadomości
         for (ChatContext.ChatMessage msg : context.getMessages()) {
             String roleStr = msg.role() == ChatContext.Role.ASSISTANT ? "assistant" : "user";
-            messages.put(new JSONObject().put("role", roleStr).put("content", msg.content()));
+            messages.put(buildOpenAiMessage(roleStr, msg));
         }
 
         jsonRequest.put("messages", messages);
@@ -55,7 +55,17 @@ public class GenAIHelper {
 
         for (ChatContext.ChatMessage msg : context.getMessages()) {
             String roleStr = msg.role() == ChatContext.Role.ASSISTANT ? "assistant" : "user";
-            messages.put(new JSONObject().put("role", roleStr).put("content", msg.content()));
+            JSONObject msgObj = new JSONObject().put("role", roleStr).put("content", msg.content());
+            JSONArray images = new JSONArray();
+            for (ChatAttachment att : msg.attachments()) {
+                if (att.isImage() && att.hasBinaryData()) {
+                    images.put(att.toBase64());
+                }
+            }
+            if (!images.isEmpty()) {
+                msgObj.put("images", images);
+            }
+            messages.put(msgObj);
         }
 
         jsonRequest.put("messages", messages);
@@ -83,8 +93,22 @@ public class GenAIHelper {
         JSONArray contents = new JSONArray();
         for (ChatContext.ChatMessage msg : context.getMessages()) {
             String roleStr = msg.role() == ChatContext.Role.ASSISTANT ? "model" : "user";
-            contents.put(new JSONObject().put("role", roleStr).put("parts",
-                    new JSONArray().put(new JSONObject().put("text", msg.content()))));
+            JSONArray parts = new JSONArray();
+            if (!msg.content().isEmpty()) {
+                parts.put(new JSONObject().put("text", msg.content()));
+            }
+            for (ChatAttachment att : msg.attachments()) {
+                if ((att.isImage() || att.isPdf()) && att.hasBinaryData()) {
+                    parts.put(new JSONObject().put("inlineData",
+                            new JSONObject()
+                                    .put("mimeType", att.mimeType())
+                                    .put("data", att.toBase64())));
+                }
+            }
+            if (parts.isEmpty()) {
+                parts.put(new JSONObject().put("text", ""));
+            }
+            contents.put(new JSONObject().put("role", roleStr).put("parts", parts));
         }
 
         if (!contents.isEmpty()) {
@@ -118,7 +142,7 @@ public class GenAIHelper {
         JSONArray messages = new JSONArray();
         for (ChatContext.ChatMessage msg : context.getMessages()) {
             String roleStr = msg.role() == ChatContext.Role.ASSISTANT ? "assistant" : "user";
-            messages.put(new JSONObject().put("role", roleStr).put("content", msg.content()));
+            messages.put(buildClaudeMessage(roleStr, msg));
         }
         jsonRequest.put("messages", messages);
 
@@ -139,6 +163,50 @@ public class GenAIHelper {
             }
         }
         return jsonRequest;
+    }
+
+    private static JSONObject buildOpenAiMessage(String roleStr, ChatContext.ChatMessage msg) throws JSONException {
+        boolean hasImages = msg.attachments().stream().anyMatch(a -> a.isImage() && a.hasBinaryData());
+        if (!hasImages) {
+            return new JSONObject().put("role", roleStr).put("content", msg.content());
+        }
+        JSONArray parts = new JSONArray();
+        if (!msg.content().isEmpty()) {
+            parts.put(new JSONObject().put("type", "text").put("text", msg.content()));
+        }
+        for (ChatAttachment att : msg.attachments()) {
+            if (att.isImage() && att.hasBinaryData()) {
+                parts.put(new JSONObject()
+                        .put("type", "image_url")
+                        .put("image_url", new JSONObject()
+                                .put("url", "data:" + att.mimeType() + ";base64," + att.toBase64())));
+            }
+        }
+        return new JSONObject().put("role", roleStr).put("content", parts);
+    }
+
+    private static JSONObject buildClaudeMessage(String roleStr, ChatContext.ChatMessage msg) throws JSONException {
+        boolean hasMedia = msg.attachments().stream()
+                .anyMatch(a -> (a.isImage() || a.isPdf()) && a.hasBinaryData());
+        if (!hasMedia) {
+            return new JSONObject().put("role", roleStr).put("content", msg.content());
+        }
+        JSONArray blocks = new JSONArray();
+        for (ChatAttachment att : msg.attachments()) {
+            if ((att.isImage() || att.isPdf()) && att.hasBinaryData()) {
+                String blockType = att.isPdf() ? "document" : "image";
+                blocks.put(new JSONObject()
+                        .put("type", blockType)
+                        .put("source", new JSONObject()
+                                .put("type", "base64")
+                                .put("media_type", att.mimeType())
+                                .put("data", att.toBase64())));
+            }
+        }
+        if (!msg.content().isEmpty()) {
+            blocks.put(new JSONObject().put("type", "text").put("text", msg.content()));
+        }
+        return new JSONObject().put("role", roleStr).put("content", blocks);
     }
 
     // --- UTILS ---

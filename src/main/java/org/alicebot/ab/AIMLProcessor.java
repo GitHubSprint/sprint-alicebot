@@ -29,7 +29,9 @@ import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.alicebot.ab.llm.ChatAttachment;
 import org.alicebot.ab.llm.ChatContext;
+import org.alicebot.ab.model.block.LlmType;
 import org.alicebot.ab.llm.GenAIHelper;
 import org.alicebot.ab.llm.LLMService;
 import org.alicebot.ab.llm.LlmProviderConfig;
@@ -1729,21 +1731,69 @@ public class AIMLProcessor {
             context.addAssistantMessage(assistant);
         }
 
-        context.addUserMessage(user);
+        List<ChatAttachment> nativeAttachments = new ArrayList<>();
+        String effectiveUser = prepareUserMessageWithAttachments(
+                user,
+                ps.chatSession.pendingAttachments,
+                mappedModel.getLlmType(),
+                provider,
+                nativeAttachments
+        );
+
+        context.addUserMessage(effectiveUser, nativeAttachments);
 
         log.debug("{} LLM Context before request: {}", sessionId, context);
 
         String responseText = switch (mappedModel.getLlmType()) {
-            case GPT -> gpt(ps, providerConfig, context, mappedModel.getModelName(), user, system, assistant, addparams, iMaxResponse, sessionId, rag);
-            case OLLAMA -> ollama(ps, providerConfig, context, mappedModel.getModelName(), user, system, assistant, addparams, iMaxResponse, sessionId, rag);
-            case GEMINI -> gemini(ps, providerConfig, context, mappedModel.getModelName(), user, system, assistant, addparams, iMaxResponse, sessionId, rag);
-            case VLLM -> vllm(ps, providerConfig, context, mappedModel.getModelName(), user, system, assistant, addparams, iMaxResponse, sessionId, rag);
-            case VERTEX_AI -> vertexAi(ps, providerConfig, context, mappedModel.getModelName(), user, system, assistant, addparams, iMaxResponse, sessionId, rag);
-            case CLAUDE -> claude(ps, providerConfig, context, mappedModel.getModelName(), user, system, assistant, addparams, iMaxResponse, sessionId, rag);
+            case GPT -> gpt(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
+            case OLLAMA -> ollama(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
+            case GEMINI -> gemini(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
+            case VLLM -> vllm(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
+            case VERTEX_AI -> vertexAi(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
+            case CLAUDE -> claude(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
         };
+        context.stripBinaryAttachments();
         ps.chatSession.llmContext.put(targetContextKey, context);
         return responseText;
 
+    }
+
+    private static String prepareUserMessageWithAttachments(
+            String user,
+            List<ChatAttachment> pendingAttachments,
+            LlmType llmType,
+            AlicebotContextProvider provider,
+            List<ChatAttachment> nativeAttachments
+    ) {
+        if (pendingAttachments == null || pendingAttachments.isEmpty()) {
+            return user;
+        }
+        StringBuilder sb = new StringBuilder(user != null ? user : "");
+        boolean supportsNativePdf = llmType == LlmType.GEMINI || llmType == LlmType.VERTEX_AI || llmType == LlmType.CLAUDE;
+
+        for (ChatAttachment att : pendingAttachments) {
+            if (att.isImage() && att.hasBinaryData()) {
+                nativeAttachments.add(att);
+                continue;
+            }
+            if (att.isPdf() && att.hasBinaryData() && supportsNativePdf) {
+                nativeAttachments.add(att);
+                continue;
+            }
+            String extracted = att.extractedText();
+            if ((extracted == null || extracted.isBlank()) && att.hasBinaryData()) {
+                extracted = provider.extractDocumentText(att.data(), att.fileName(), att.mimeType());
+            }
+            if (!sb.isEmpty()) {
+                sb.append("\n\n");
+            }
+            if (extracted != null && !extracted.isBlank()) {
+                sb.append("[Plik: ").append(att.fileName()).append("]\n").append(extracted);
+            } else {
+                sb.append("[Załączono plik: ").append(att.fileName()).append("]");
+            }
+        }
+        return sb.toString();
     }
 
     private static void configureHttpClient(ParseState ps) {
