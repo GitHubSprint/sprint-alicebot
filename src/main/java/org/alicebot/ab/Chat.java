@@ -171,6 +171,10 @@ public class Chat {
     public String getConfidenceLevel() {
         return bot.properties.get("confidence_level");
     }
+
+    public String getAttachments() {
+        return bot.properties.get("attachments");
+    }
        
     /**
      * Load all predicate defaults
