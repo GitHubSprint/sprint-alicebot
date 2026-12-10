@@ -29,6 +29,7 @@ import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.alicebot.ab.exception.ContextOverflowException;
 import org.alicebot.ab.llm.ChatAttachment;
 import org.alicebot.ab.llm.ChatContext;
 import org.alicebot.ab.model.block.LlmType;
@@ -1727,8 +1728,10 @@ public class AIMLProcessor {
         context.setModel(mappedModel.getModelName());
         context.setAddParams(addparams);
 
+        int addedMessages = 0;
         if(assistant != null && !assistant.isEmpty()) {
             context.addAssistantMessage(assistant);
+            addedMessages++;
         }
 
         List<ChatAttachment> nativeAttachments = new ArrayList<>();
@@ -1741,20 +1744,29 @@ public class AIMLProcessor {
         );
 
         context.addUserMessage(effectiveUser, nativeAttachments);
+        addedMessages++;
 
         log.debug("{} LLM Context before request: {}", sessionId, context);
 
-        String responseText = switch (mappedModel.getLlmType()) {
-            case GPT -> gpt(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
-            case OLLAMA -> ollama(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
-            case GEMINI -> gemini(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
-            case VLLM -> vllm(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
-            case VERTEX_AI -> vertexAi(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
-            case CLAUDE -> claude(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
-        };
-        context.stripBinaryAttachments();
-        ps.chatSession.llmContext.put(targetContextKey, context);
-        return responseText;
+        try {
+            String responseText = switch (mappedModel.getLlmType()) {
+                case GPT -> gpt(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
+                case OLLAMA -> ollama(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
+                case GEMINI -> gemini(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
+                case VLLM -> vllm(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
+                case VERTEX_AI -> vertexAi(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
+                case CLAUDE -> claude(ps, providerConfig, context, mappedModel.getModelName(), effectiveUser, system, assistant, addparams, iMaxResponse, sessionId, rag);
+            };
+            context.stripBinaryAttachments();
+            ps.chatSession.llmContext.put(targetContextKey, context);
+            return responseText;
+        } catch (ContextOverflowException ex) {
+            log.warn("{}\tLLM context overflow: {}. Rolling back {} message(s) from context '{}'",
+                    sessionId, ex.getMessage(), addedMessages, targetContextKey);
+            context.removeLastMessages(addedMessages);
+            ps.chatSession.llmContext.put(targetContextKey, context);
+            return MagicStrings.context_overflow_response();
+        }
 
     }
 

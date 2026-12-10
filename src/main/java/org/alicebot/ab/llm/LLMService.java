@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.alicebot.ab.MagicStrings;
+import org.alicebot.ab.exception.ContextOverflowException;
 import org.alicebot.ab.exception.InternalServerException;
 import org.alicebot.ab.llm.dto.gpt.Choice;
 import org.alicebot.ab.llm.dto.gpt.GptChatResponse;
@@ -148,6 +149,9 @@ public class LLMService {
 
         if (httpResponse.statusCode() != 200) {
             logger.error("{} API error! Status: {}, Body: {}", providerLabel, httpResponse.statusCode(), httpResponse.body());
+            if (isContextOverflowError(httpResponse.statusCode(), httpResponse.body())) {
+                throw new ContextOverflowException(providerLabel + " context overflow (status " + httpResponse.statusCode() + ")");
+            }
             return MagicStrings.error_bot_response();
         }
 
@@ -265,6 +269,9 @@ public class LLMService {
 
         if (httpResponse.statusCode() != 200) {
             logger.error("{} API error! Status: {}, Body: {}", providerLabel, httpResponse.statusCode(), httpResponse.body());
+            if (isContextOverflowError(httpResponse.statusCode(), httpResponse.body())) {
+                throw new ContextOverflowException(providerLabel + " context overflow (status " + httpResponse.statusCode() + ")");
+            }
             return MagicStrings.error_bot_response();
         }
 
@@ -355,6 +362,9 @@ public class LLMService {
 
         if (httpResponse.statusCode() != 200) {
             logger.error("OLLAMA API error! Status: {}, Body: {}", httpResponse.statusCode(), httpResponse.body());
+            if (isContextOverflowError(httpResponse.statusCode(), httpResponse.body())) {
+                throw new ContextOverflowException("OLLAMA context overflow (status " + httpResponse.statusCode() + ")");
+            }
             return MagicStrings.error_bot_response();
         }
 
@@ -423,6 +433,9 @@ public class LLMService {
 
         if (httpResponse.statusCode() != 200) {
             logger.error("Claude API error! Status: {}, Body: {}", httpResponse.statusCode(), httpResponse.body());
+            if (isContextOverflowError(httpResponse.statusCode(), httpResponse.body())) {
+                throw new ContextOverflowException("Claude context overflow (status " + httpResponse.statusCode() + ")");
+            }
             return MagicStrings.error_bot_response();
         }
 
@@ -448,5 +461,29 @@ public class LLMService {
         }
 
         return MagicStrings.error_bot_response();
+    }
+
+    static boolean isContextOverflowError(int statusCode, String responseBody) {
+        if (statusCode == 413) {
+            return true;
+        }
+        if (responseBody == null || responseBody.isBlank()) {
+            return false;
+        }
+        String lower = responseBody.toLowerCase();
+        return lower.contains("context_length_exceeded")
+                || lower.contains("maximum context length")
+                || lower.contains("exceeds the maximum number of tokens")
+                || lower.contains("input token count")
+                || lower.contains("prompt is too long")
+                || lower.contains("too many tokens")
+                || lower.contains("tokens_limit_reached")
+                || lower.contains("request too large")
+                || lower.contains("request payload size exceeds")
+                || lower.contains("exceeds context")
+                || lower.contains("exceed context limit")
+                || lower.contains("context_window_exceeded")
+                || lower.contains("exceeds the context window")
+                || lower.contains("context window limit");
     }
 }

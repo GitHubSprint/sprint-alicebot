@@ -80,6 +80,13 @@ public class MagicStrings {
             return "ERR|Something is wrong with my brain.";
         
     }
+    public static String context_overflow_response()
+    {
+        if(default_language.equalsIgnoreCase("PL"))
+            return "Przepełnienie bufora kontekstu, Twoje zapytanie nie zostało przetworzone przez system. Usuń pliki lub skróć treść pytania.";
+        else
+            return "Context buffer overflow, your request was not processed by the system. Remove files or shorten your question.";
+    }
     public static String schedule_error = "I'm unable to schedule that event.";
     public static String system_failed = "Failed to execute system command.";
     public static String unknown_predicate_value = "unknown";

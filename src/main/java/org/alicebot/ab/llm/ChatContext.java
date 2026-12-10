@@ -71,6 +71,12 @@ public class ChatContext {
         addMessage(new ChatMessage(Role.ASSISTANT, content, List.of()));
     }
 
+    public void removeLastMessages(int count) {
+        for (int i = 0; i < count && !messages.isEmpty(); i++) {
+            messages.removeLast();
+        }
+    }
+
     /**
      * Drops raw binary payloads from stored messages after the current LLM turn
      * so base64 bytes do not accumulate in session memory or get re-sent.
