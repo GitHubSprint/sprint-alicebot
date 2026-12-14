@@ -1764,6 +1764,7 @@ public class AIMLProcessor {
             log.warn("{}\tLLM context overflow: {}. Rolling back {} message(s) from context '{}'",
                     sessionId, ex.getMessage(), addedMessages, targetContextKey);
             context.removeLastMessages(addedMessages);
+            context.addAssistantMessage(MagicStrings.context_overflow_response());
             ps.chatSession.llmContext.put(targetContextKey, context);
             return MagicStrings.context_overflow_response();
         }
