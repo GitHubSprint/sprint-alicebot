@@ -352,6 +352,8 @@ public class AIMLProcessor {
      * @return           the result of processing the <srai>
      *
      */
+    private static final String SRAI_NEWLINE_TOKEN = "AIMLNLTOKEN";
+
     private static String srai(Node node, ParseState ps) {
         int currentCount = sraiCountThreadLocal.get() + 1;
         sraiCountThreadLocal.set(currentCount);
@@ -364,7 +366,7 @@ public class AIMLProcessor {
         try {
             String result = evalTagContent(node, ps, null);
             result = result.trim();
-            result = result.replaceAll("(\r\n|\n\r|\r|\n)", " ");
+            result = result.replaceAll("(\r\n|\n\r|\r|\n)", " " + SRAI_NEWLINE_TOKEN + " ");
             result = ps.chatSession.bot.preProcessor.normalize(result);
             String topic = ps.chatSession.predicates.get("topic");     // the that stays the same, but the topic may have changed
             if (MagicBooleans.trace_mode) {
@@ -376,6 +378,11 @@ public class AIMLProcessor {
             Nodemapper leaf = matchResult.getNode();
             //log.info("Srai returned "+leaf.category.inputThatTopic()+":"+leaf.category.getTemplate());
             response = evalTemplate(leaf.category.getTemplate(), new ParseState(ps.depth+1, ps.chatSession, ps.input, ps.that, topic, leaf, matchResult.getStarBindings()));
+            response = response
+                    .replace(" " + SRAI_NEWLINE_TOKEN + " ", "\n")
+                    .replace(" " + SRAI_NEWLINE_TOKEN, "\n")
+                    .replace(SRAI_NEWLINE_TOKEN + " ", "\n")
+                    .replace(SRAI_NEWLINE_TOKEN, "\n");
             //log.info("That="+that);
         } catch (Exception ex) {
             log.error("srai Error", ex);
@@ -455,7 +462,7 @@ public class AIMLProcessor {
         String predicateName = getAttributeOrTagValue(node, ps, "name");
         String varName = getAttributeOrTagValue(node, ps, "var");
         String value = evalTagContent(node, ps, attributeNames).trim();
-        value = value.replaceAll("(\r\n|\n\r|\r|\n)", " ");
+        value = value.replaceAll("(\r\n|\n\r|\r)", "\n");
         if (predicateName != null) ps.chatSession.predicates.put(predicateName, value);
         if (varName != null) ps.vars.put(varName, value);
         return value;
